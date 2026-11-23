@@ -11,7 +11,9 @@
 :root{--bg:#f4f6fa;--card:#fff;--tx:#1d2433;--mu:#667085;--bd:#e3e8ef;--pr:#1e4fa3;--ok:#2e9e5b;--late:#e08a00;--nd:#d6453d;--pe:#7a8599}
 @media (prefers-color-scheme:dark){:root{--bg:#12161f;--card:#1b2130;--tx:#e8ecf4;--mu:#97a1b5;--bd:#2c3446;--pr:#6f9bf0}}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+/* Chống bôi đen & sao chép toàn trang */
+body{margin:0;font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select{-webkit-user-select:text;-moz-user-select:text;-ms-user-select:text;user-select:text}
 header{background:#1e4fa3;color:#fff;padding:14px 20px}
 header h1{margin:0;font-size:18px}header p{margin:2px 0 0;opacity:.85;font-size:12px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--bd); position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 4px rgba(0,0,0,0.05);}
@@ -317,6 +319,29 @@ tr.tot td{font-weight:700}
 </main>
 
 <script>
+// === BẢO VỆ CHỐNG SAO CHÉP & CHỐNG XEM MÃ NGUỒN ===
+(function(){
+  const isEditable = t => t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+  document.addEventListener("contextmenu", e => e.preventDefault());
+  document.addEventListener("selectstart", e => { if (!isEditable(e.target)) e.preventDefault(); });
+  document.addEventListener("dragstart", e => e.preventDefault());
+  document.addEventListener("copy", e => { if (!isEditable(e.target)) e.preventDefault(); });
+  document.addEventListener("cut", e => { if (!isEditable(e.target)) e.preventDefault(); });
+  document.addEventListener("keydown", e => {
+    const k = (e.key || "").toLowerCase();
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (
+      e.key === "F12" ||
+      (ctrl && e.shiftKey && ["i","j","c","k"].includes(k)) ||
+      (ctrl && ["u","s"].includes(k)) ||
+      (ctrl && !isEditable(e.target) && ["c","x","a"].includes(k))
+    ) {
+      e.preventDefault();
+      return false;
+    }
+  });
+})();
+
 const SHEET_ID="10vl4JuyRYwhOmWMa2Ddp-RBO48NWF4oWC84g73_QyvU";
 const API_URL="https://script.google.com/macros/s/AKfycbwNcvRLqYC7sNJWAwEQl-cWNfNicmemudcSxdR7dZkya0s8duFNMOjppsTUgUgPEi66fA/exec";
 const CACHE_KEY="PD_DASHBOARD_CACHE_2026_V4";
