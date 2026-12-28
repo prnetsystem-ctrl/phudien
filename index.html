@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sổ theo dõi tiến độ công việc - UBND Phường Phú Diễn 2026</title>
+<title>Theo dõi nhiệm vụ của UBND phường Phú Diễn</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--tx:#1d2433;--mu:#667085;--bd:#e3e8ef;--bd2:#cfd6e3;--pr:#1e4fa3;--ok:#2e9e5b;--late:#e08a00;--nd:#d6453d;--pe:#7a8599}
@@ -14,6 +14,9 @@ body{margin:0;display:flex;flex-direction:column;min-height:100vh;font:14px/1.45
 header{background:#1e4fa3;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 header h1{margin:0;font-size:18px}
 header p{margin:2px 0 0;opacity:.85;font-size:12px}
+.hd-brand{display:flex;align-items:center;gap:12px}
+.hd-logo{width:46px;height:46px;object-fit:contain;flex-shrink:0;display:block}
+@media (max-width:560px){.hd-logo{width:38px;height:38px}}
 .hd-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header a.lnk, header button.auth-btn{color:#fff;text-decoration:none;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.16);padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.28);display:inline-flex;align-items:center;gap:5px;transition:all .15s ease;line-height:1.35}
 header a.lnk:hover, header button.auth-btn:hover{background:rgba(255,255,255,.26)}
@@ -306,12 +309,15 @@ tr.row-new{animation:rowFlash 2.6s ease}
 <body>
 
 <header>
-  <div>
-    <h1 id="pageTitle">Sổ theo dõi tiến độ công việc - UBND Phường Phú Diễn 2026</h1>
-    <p>Cập nhật nhanh chóng, thuận tiện và tăng tính bảo mật thông tin</p>
+  <div class="hd-brand">
+    <img class="hd-logo" src="https://i.ibb.co/sJz3mCxw/Logo-Hanoi-1-1.png" alt="Logo Hà Nội">
+    <div>
+      <h1 id="pageTitle">Theo dõi nhiệm vụ của UBND phường Phú Diễn</h1>
+      <p>Cập nhật nhanh chóng, thuận tiện và tăng tính bảo mật thông tin</p>
+    </div>
   </div>
   <div class="hd-actions">
-    <a class="lnk" href="https://phudienbaocao.congviec.cloud/" target="_blank" rel="noopener">↗ Báo cáo tổng hợp</a>
+    <a class="lnk" href="https://phudien.congviec.cloud/" target="_blank" rel="noopener">↗ Báo cáo tổng hợp</a>
     <button type="button" id="btnAuth" class="auth-btn" title="Đăng nhập tài khoản quản trị">🔒 Đăng nhập Admin</button>
   </div>
 </header>
@@ -1926,7 +1932,7 @@ async function deleteRow(dept, row, btnEl) {
 
 /* ==================== KHỞI TẠO & ĐỒNG BỘ ==================== */
 function init() {
-  const titleText = `Sổ theo dõi tiến độ công việc - UBND Phường Phú Diễn ${CURRENT_YEAR}`;
+  const titleText = "Theo dõi nhiệm vụ của UBND phường Phú Diễn";
   document.title = titleText;
   el("pageTitle").textContent = titleText;
   el("cpYear").textContent = String(CURRENT_YEAR);
