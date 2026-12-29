@@ -350,6 +350,7 @@ tr.row-new{animation:rowFlash 2.6s ease}
 <div class="bar">
   <label>Phòng ban <select id="dept"></select></label>
   <label>Tháng <select id="month"></select></label>
+  <label>Năm <select id="year"></select></label>
   <button id="reload" title="Tải lại dữ liệu mới nhất từ Google Sheet">↻ Tải lại</button>
   <div class="tabs" id="tabs">
     <button data-t="add" class="hide">➕ Nhập công việc mới</button>
@@ -715,6 +716,7 @@ const SHEET_ID = "10vl4JuyRYwhOmWMa2Ddp-RBO48NWF4oWC84g73_QyvU";
 const API_URL  = "https://script.google.com/macros/s/AKfycbwNcvRLqYC7sNJWAwEQl-cWNfNicmemudcSxdR7dZkya0s8duFNMOjppsTUgUgPEi66fA/exec";
 const MAX_FILE_MB = 15;
 const CURRENT_YEAR = new Date().getFullYear();
+const YEARS_LIST = [2025, 2026, 2027, 2028];
 const LOCAL_CACHE_KEY = "phudien_input_cache_v5";
 const LOCAL_CACHE_TTL = 24 * 60 * 60 * 1000;
 
@@ -895,7 +897,18 @@ function getRowYear(x) {
   if (!x) return 0;
   const yrNum = parseInt(String(x.yr ?? "").trim(), 10);
   if (yrNum >= 2000 && yrNum <= 2100) return yrNum;
-  return parseYearFromStr(x.ng) || parseYearFromStr(x.due) || 0;
+  const ngY = parseYearFromStr(x.ng);
+  if (ngY) return ngY;
+  const dueStr = String(x.due || "").trim();
+  const dm = /(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/.exec(dueStr);
+  if (dm) {
+    const dueM = parseInt(dm[2], 10);
+    let dueY = parseInt(dm[3], 10);
+    if (dueY < 100) dueY += 2000;
+    if (x.m >= 11 && dueM <= 3) return dueY - 1;
+    return dueY;
+  }
+  return parseYearFromStr(dueStr) || 0;
 }
 
 function setSaveBtnState(btn, saving, label) {
@@ -1215,7 +1228,10 @@ function updateStatus() {
     el("statusText").innerHTML = `Đang xem: <b>${esc(d)}</b> · Cần xử lý (<b>${yrText}</b>) · Đồng bộ lúc: ${ts}`;
   } else {
     const m = el("month").value;
-    const mText = m ? `Tháng ${m}/${CURRENT_YEAR}` : `Tất cả các tháng năm ${CURRENT_YEAR}`;
+    const y = el("year") ? el("year").value : "";
+    const mText = m
+      ? (y ? `Tháng ${m}/${y}` : `Tháng ${m} (tất cả các năm)`)
+      : (y ? `Tất cả các tháng năm ${y}` : "Tất cả các tháng, các năm");
     el("statusText").innerHTML = `Đang xem: <b>${esc(d)}</b> · <b>${mText}</b> · Đồng bộ lúc: ${ts}`;
   }
   el("statusBar").classList.remove("hide");
@@ -1231,6 +1247,7 @@ function fillSelects() {
     return `<option value="${mv}">Tháng ${mv}</option>`;
   }).join("");
   el("month").innerHTML = '<option value="">Tất cả các tháng</option>' + moDescHtml;
+  el("year").innerHTML = '<option value="">Tất cả</option>' + YEARS_LIST.map(y => `<option value="${y}">${y}</option>`).join("");
 
   const moAscHtml = Array.from({length: 12}, (_, i) => `<option value="${i+1}">Tháng ${i+1}</option>`).join("");
   el("f_mo").innerHTML = moAscHtml;
@@ -1257,6 +1274,7 @@ function fillSelects() {
   const curM = new Date().getMonth() + 1;
   const curW = getCurrentWeek();
   el("month").value = String(curM);
+  el("year").value = YEARS_LIST.includes(CURRENT_YEAR) ? String(CURRENT_YEAR) : "";
   el("f_ng").value = todayVn();
   el("f_mo").value = String(curM);
   el("f_wk").value = String(curW);
@@ -1462,11 +1480,20 @@ function getFilteredList() {
   const d = el("dept").value;
   const mVal = el("month").value;
   const m = mVal ? +mVal : 0;
+  const yVal = el("year") ? el("year").value : "";
+  const y = yVal ? +yVal : 0;
   const s = el("fltSt").value;
   const q = el("q").value.trim().toLowerCase();
 
-  // Không chặn cứng theo năm để khớp hoàn toàn số liệu với phudien.congviec.cloud
-  const base = ROWS.filter(x => (!m || x.m == m) && (!d || x.d === d));
+  const base = ROWS.filter(x => {
+    if (m && x.m != m) return false;
+    if (d && x.d !== d) return false;
+    if (y) {
+      const ry = getRowYear(x);
+      if (ry ? (ry !== y) : (y !== CURRENT_YEAR)) return false;
+    }
+    return true;
+  });
   const rs = base
     .filter(x =>
       (s === "" || String(x.st) === s) &&
@@ -1474,18 +1501,19 @@ function getFilteredList() {
     )
     .sort((a, b) => (b.m - a.m) || (b.w - a.w) || ((b.r || 0) - (a.r || 0)));
 
-  return { base, rs, d, m, s };
+  return { base, rs, d, m, y, s };
 }
 
 function exportListExcel() {
-  const { rs, d, m, s } = getFilteredList();
+  const { rs, d, m, y, s } = getFilteredList();
   if (!rs.length) {
     toast("Không có dữ liệu công việc phù hợp để xuất Excel!", "err");
     return;
   }
 
   const deptLabel = d || "Toan_phuong";
-  const moLabel = m ? `T${m}_${CURRENT_YEAR}` : `Tat_ca_thang_${CURRENT_YEAR}`;
+  const yPart = y ? String(y) : "Tat_ca_nam";
+  const moLabel = m ? `T${m}_${yPart}` : `Tat_ca_thang_${yPart}`;
   const stLabel = s === "" ? "Tat_ca_trang_thai" : ST[+s][0];
   const fileBase = `Cong_viec_Phu_Dien_${slug(deptLabel)}_${moLabel}_${slug(stLabel)}`;
 
@@ -1586,11 +1614,14 @@ function renderTaskTableHTML(rs, emptyMsg, maxRows = 300) {
 }
 
 function renderList() {
-  const { base, rs, m } = getFilteredList();
+  const { base, rs, m, y } = getFilteredList();
   const counts = [0, 0, 0, 0];
   base.forEach(x => { if (counts[x.st] !== undefined) counts[x.st]++; });
+  const totalLbl = m
+    ? (y ? `Tổng tháng ${m}/${y}` : `Tổng tháng ${m} (tất cả năm)`)
+    : (y ? `Tổng năm ${y}` : "Tổng tất cả các năm");
   el("kpis").innerHTML =
-    `<div class="k" style="--c:var(--pr)"><small>${m ? `Tổng tháng ${m}/${CURRENT_YEAR}` : `Tổng năm ${CURRENT_YEAR}`}</small><b>${base.length}</b></div>` +
+    `<div class="k" style="--c:var(--pr)"><small>${totalLbl}</small><b>${base.length}</b></div>` +
     ST.map((x, i) => `<div class="k" style="--c:${x[1]}"><small>${x[0]}</small><b>${counts[i]}</b></div>`).join("");
 
   el("taskTbl").innerHTML = renderTaskTableHTML(rs, "Chưa có công việc nào trong bộ lọc hiện tại", 300);
@@ -1612,7 +1643,7 @@ function populateXlYears() {
   const sel = el("xlYear");
   if (!sel) return;
   const prev = sel.value;
-  const yrs = new Set([CURRENT_YEAR]);
+  const yrs = new Set([CURRENT_YEAR, ...YEARS_LIST]);
   ROWS.forEach(x => {
     const y = getRowYear(x);
     if (y >= 2020 && y <= 2100) yrs.add(y);
@@ -1853,6 +1884,9 @@ el("addForm").onsubmit = async e => {
     el("dept").value = dept;
     if (el("month").value !== "" && +el("month").value !== m) {
       el("month").value = String(m);
+    }
+    if (el("year").value !== "" && +el("year").value !== yr) {
+      el("year").value = YEARS_LIST.includes(yr) ? String(yr) : "";
     }
     if (el("fltSt").value !== "" && +el("fltSt").value !== st) {
       el("fltSt").value = "";
@@ -2204,6 +2238,10 @@ function init() {
   };
   el("month").onchange = () => {
     if (el("month").value) el("f_mo").value = el("month").value;
+    renderList();
+    updateStatus();
+  };
+  el("year").onchange = () => {
     renderList();
     updateStatus();
   };
