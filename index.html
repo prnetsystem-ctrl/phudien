@@ -254,11 +254,11 @@ td.c,th.c{text-align:center}
 .task-tbl th,.task-tbl td{padding:7px 5px;overflow-wrap:break-word;word-wrap:break-word}
 .task-tbl th:nth-child(1),.task-tbl td:nth-child(1){width:9.5%}
 .task-tbl th:nth-child(2),.task-tbl td:nth-child(2){width:7.5%;text-align:center;white-space:nowrap}
-.task-tbl th:nth-child(3),.task-tbl td:nth-child(3){width:22.5%}
-.task-tbl th:nth-child(4),.task-tbl td:nth-child(4){width:13%}
-.task-tbl th:nth-child(5),.task-tbl td:nth-child(5){width:10%}
-.task-tbl th:nth-child(6),.task-tbl td:nth-child(6){width:7.5%;text-align:center;white-space:nowrap}
-.task-tbl th:nth-child(7),.task-tbl td:nth-child(7){width:7.5%;text-align:center;white-space:nowrap}
+.task-tbl th:nth-child(3),.task-tbl td:nth-child(3){width:21.5%}
+.task-tbl th:nth-child(4),.task-tbl td:nth-child(4){width:12.5%}
+.task-tbl th:nth-child(5),.task-tbl td:nth-child(5){width:9.5%}
+.task-tbl th:nth-child(6),.task-tbl td:nth-child(6){width:8%;text-align:center;white-space:nowrap}
+.task-tbl th:nth-child(7),.task-tbl td:nth-child(7){width:9%;text-align:center;white-space:normal}
 .task-tbl th:nth-child(8),.task-tbl td:nth-child(8){width:10.5%}
 .task-tbl th:nth-child(9),.task-tbl td:nth-child(9){width:12%;text-align:center}
 @media (max-width:980px){.task-tbl{min-width:960px}}
@@ -715,7 +715,7 @@ const SHEET_ID = "10vl4JuyRYwhOmWMa2Ddp-RBO48NWF4oWC84g73_QyvU";
 const API_URL  = "https://script.google.com/macros/s/AKfycbwNcvRLqYC7sNJWAwEQl-cWNfNicmemudcSxdR7dZkya0s8duFNMOjppsTUgUgPEi66fA/exec";
 const MAX_FILE_MB = 15;
 const CURRENT_YEAR = new Date().getFullYear();
-const LOCAL_CACHE_KEY = "phudien_input_cache_v4";
+const LOCAL_CACHE_KEY = "phudien_input_cache_v5";
 const LOCAL_CACHE_TTL = 24 * 60 * 60 * 1000;
 
 /* ===== TÀI KHOẢN QUẢN TRỊ ADMIN (mã hóa SHA-256 + salt, đồng bộ với Apps Script) ===== */
@@ -1383,7 +1383,31 @@ async function fetchRows(force = false, silent = false) {
     if (!res.ok) throw new Error("HTTP " + res.status);
     const j = await res.json();
     if (verAtStart === dataVersion && Array.isArray(j.rows)) {
-      ROWS = j.rows;
+      let mergedRows = j.rows;
+      // Nếu Web App API đang chạy bản cũ chưa trả về trường ng (Ngày giao - Cột C), tự động ghép bổ sung từ CSV gốc
+      const hasAnyNg = mergedRows.some(x => x && x.ng && String(x.ng).trim() !== "");
+      if (mergedRows.length > 0 && !hasAnyNg) {
+        try {
+          const csvRows = await fetchFastCSVPreview();
+          if (csvRows.length) {
+            const byKey = new Map();
+            const byTx = new Map();
+            csvRows.forEach(c => {
+              if (c.ng) {
+                byKey.set(`${c.d}__${c.r}`, c.ng);
+                byTx.set(`${c.d}__${c.m}__${c.tx}`, c.ng);
+              }
+            });
+            mergedRows.forEach(x => {
+              if (!x.ng) {
+                const foundNg = byKey.get(`${x.d}__${x.r}`) || byTx.get(`${x.d}__${x.m}__${x.tx}`);
+                if (foundNg) x.ng = foundNg;
+              }
+            });
+          }
+        } catch (eCsv) {}
+      }
+      ROWS = mergedRows;
       saveLocalCache(ROWS);
       populateLeadSuggestions();
       renderList();
